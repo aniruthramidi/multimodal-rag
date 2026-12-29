@@ -15,16 +15,10 @@ import os
 import sys
 from pathlib import Path
 
-# Load .env if present (simple KEY=VALUE, no extra dependency).
-_env = Path(__file__).parent / ".env"
-if _env.exists():
-    for line in _env.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if line and not line.startswith("#") and "=" in line:
-            key, value = line.split("=", 1)
-            os.environ.setdefault(key.strip(), value.strip())
-
+from src.config import load_env_file, validate_model_name  # noqa: E402
 from src.pipeline import MultimodalRAG  # noqa: E402
+
+load_env_file(Path(__file__).parent / ".env")
 
 
 def _top_k(value: str) -> int:
@@ -62,10 +56,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.query is not None and not args.query.strip():
         parser.error("--query must not be blank")
     for name in ("model", "vision_model"):
-        value = getattr(args, name).strip()
-        if not value or any(ch.isspace() for ch in value):
-            parser.error(f"--{name.replace('_', '-')} must be a single model name")
-        setattr(args, name, value)
+        try:
+            setattr(args, name, validate_model_name(
+                getattr(args, name), f"--{name.replace('_', '-')}"))
+        except ValueError as exc:
+            parser.error(str(exc))
 
     if not Path(args.file).exists():
         print(f"Error: file not found: {args.file}", file=sys.stderr)
