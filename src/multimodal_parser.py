@@ -46,6 +46,15 @@ class ParsedDocument:
     images: list[ExtractedImage] = field(default_factory=list)
 
 
+def export_table_csv(rows: list[list[str]], csv_path: str | Path) -> Path:
+    """Write extracted table rows to CSV, creating parent directories."""
+    path = Path(csv_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        csv.writer(fh).writerows(rows)
+    return path
+
+
 def chunk_text(text: str, max_chars: int = 900, overlap: int = 120) -> list[str]:
     """Split page text into overlapping chunks on paragraph boundaries."""
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
@@ -127,9 +136,9 @@ def parse_pdf(
                     ]
                     if len(rows) < 2:
                         continue
-                    csv_path = table_dir / f"{stem}-p{page_no}-table{t_idx}.csv"
-                    with csv_path.open("w", newline="", encoding="utf-8") as fh:
-                        csv.writer(fh).writerows(rows)
+                    csv_path = export_table_csv(
+                        rows, table_dir / f"{stem}-p{page_no}-table{t_idx}.csv"
+                    )
                     doc.tables.append(
                         ExtractedTable(rows=rows, page=page_no, csv_path=str(csv_path))
                     )

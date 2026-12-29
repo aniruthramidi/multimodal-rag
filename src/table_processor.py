@@ -14,15 +14,15 @@ from .multimodal_parser import ExtractedTable
 
 def deterministic_description(table: ExtractedTable) -> str:
     rows = table.rows
-    header = rows[0]
+    header = [cell.strip() or f"Column {i + 1}" for i, cell in enumerate(rows[0])]
     lines = [
         f"Table on page {table.page} with columns: {', '.join(header)}."
     ]
     for row in rows[1:]:
         cells = [
-            f"{header[i]}: {row[i]}"
-            for i in range(min(len(header), len(row)))
-            if row[i]
+            f"{header[i] if i < len(header) else f'Column {i + 1}'}: {cell}"
+            for i, cell in enumerate(row)
+            if cell
         ]
         if cells:
             lines.append("; ".join(cells) + ".")
