@@ -173,8 +173,8 @@ Approximate costs per document (GPT-4V "high" detail, ~1024×1024 images):
 
 - Each image ≈ 765 input tokens ≈ $0.008–0.01 at current pricing
 - A 50-page document with 20 images ≈ $0.15–0.20 in image captioning alone
-- Captions are generated once per indexing run; re-running queries in
-  `--interactive` mode does not re-caption
+- Captions are cached in `data/extracted/caption_cache.json` keyed by image
+  hash, model and context, so re-indexing the same PDF does not re-caption
 
 Cost optimisation tips:
 
@@ -253,3 +253,26 @@ New concepts introduced in this project:
 │   └── test_multimodal_rag.py
 └── main.py                     ← CLI entry point
 ```
+
+
+## Demo (offline, sample PDF)
+
+```bash
+$ python main.py --file data/sample_docs/annual_report.pdf --query "What was Q4 revenue?"
+Indexed data/sample_docs/annual_report.pdf: 3 text blocks, 1 images, 1 tables
+Q: What was Q4 revenue?
+[route: TABLE | sources: table p.1 (0.30)]
+... Quarter: Q4; Revenue (USD millions): 4.8; Active Users: 150000;
+Growth %: 31. [Table p.1]
+
+$ python main.py --file data/sample_docs/annual_report.pdf \
+    --query "What does the architecture diagram show?"
+[route: IMAGE | sources: image p.1 (0.34)]
+... client talks to the API gateway, which routes to the tracking
+service backed by PostgreSQL and a Redis cache. [Image p.1]
+```
+
+Indexes can be persisted with `VectorIndex.save(dir)` / `VectorIndex.load(dir)`
+so a document is parsed and embedded once. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for development setup; CI runs the offline
+test suite on Python 3.10 and 3.12.
