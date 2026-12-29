@@ -26,12 +26,15 @@ class Route(Enum):
 _IMAGE_HINTS = [
     "diagram", "flowchart", "chart", "figure", "image", "picture", "photo",
     "graph", "plot", "illustration", "screenshot", "architecture diagram",
-    "shown in", "look like",
+    "shown in", "look like", "axis", "axes", "legend", "heatmap",
+    "scatter", "visual", "drawing",
 ]
 _TABLE_HINTS = [
     "table", "revenue", "sales", "quarter", "q1", "q2", "q3", "q4",
     "how much", "how many", "percentage", "percent", "growth", "total",
     "figures", "numbers", "row", "column", "year-over-year", "yoy",
+    "median", "average", "minimum", "maximum", "highest",
+    "lowest", "margin", "profit", "cost", "price", "share",
 ]
 _ALL_HINTS = [
     "summarise", "summarize", "summary", "key findings", "overview",
