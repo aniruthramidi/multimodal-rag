@@ -27,7 +27,17 @@ if _env.exists():
 from src.pipeline import MultimodalRAG  # noqa: E402
 
 
-def main(argv: list[str] | None = None) -> int:
+def _top_k(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("--top-k must be an integer") from None
+    if not 1 <= parsed <= 20:
+        raise argparse.ArgumentTypeError("--top-k must be between 1 and 20")
+    return parsed
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Multimodal RAG over a PDF")
     parser.add_argument("--file", required=True, help="Path to PDF document")
     parser.add_argument("--query", help="Question to answer")
@@ -41,9 +51,21 @@ def main(argv: list[str] | None = None) -> int:
                         help="Skip table description generation")
     parser.add_argument("--interactive", action="store_true",
                         help="Interactive Q&A loop after indexing")
-    parser.add_argument("--top-k", type=int, default=3,
-                        help="Hits per modality index (default: 3)")
+    parser.add_argument("--top-k", type=_top_k, default=3,
+                        help="Hits per modality index, 1-20 (default: 3)")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
     args = parser.parse_args(argv)
+    if args.query is not None and not args.query.strip():
+        parser.error("--query must not be blank")
+    for name in ("model", "vision_model"):
+        value = getattr(args, name).strip()
+        if not value or any(ch.isspace() for ch in value):
+            parser.error(f"--{name.replace('_', '-')} must be a single model name")
+        setattr(args, name, value)
 
     if not Path(args.file).exists():
         print(f"Error: file not found: {args.file}", file=sys.stderr)
