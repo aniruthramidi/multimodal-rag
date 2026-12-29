@@ -95,13 +95,24 @@ def parse_pdf(
     extract_tables: bool = True,
 ) -> ParsedDocument:
     pdf_path = Path(pdf_path)
+    if not pdf_path.exists():
+        raise FileNotFoundError(f"PDF not found: {pdf_path}")
+    if not pdf_path.is_file():
+        raise ValueError(f"PDF path is not a file: {pdf_path}")
+    with pdf_path.open("rb") as fh:
+        if not fh.read(5).startswith(b"%PDF-"):
+            raise ValueError(f"Not a PDF file (missing %PDF- header): {pdf_path}")
     image_dir, table_dir = Path(image_dir), Path(table_dir)
     image_dir.mkdir(parents=True, exist_ok=True)
     table_dir.mkdir(parents=True, exist_ok=True)
     doc = ParsedDocument(source=str(pdf_path))
     stem = pdf_path.stem
 
-    with pdfplumber.open(pdf_path) as pdf:
+    try:
+        pdf_context = pdfplumber.open(pdf_path)
+    except Exception as exc:
+        raise ValueError(f"Could not open PDF {pdf_path}: {exc}") from exc
+    with pdf_context as pdf:
         for page_no, page in enumerate(pdf.pages, start=1):
             text = page.extract_text() or ""
             for chunk in chunk_text(text):

@@ -57,7 +57,11 @@ def main(argv: list[str] | None = None) -> int:
         skip_images=args.skip_images,
         skip_tables=args.skip_tables,
     )
-    doc = rag.index_pdf(args.file)
+    try:
+        doc = rag.index_pdf(args.file)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
     stats = rag.stats()
     print(
         f"Indexed {args.file}: {len(doc.text_blocks)} text blocks, "
