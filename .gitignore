@@ -4,6 +4,7 @@ __pycache__/
 .env
 data/extracted/images/*
 data/extracted/tables/*
+data/extracted/caption_cache.json
 !data/extracted/images/.gitkeep
 !data/extracted/tables/.gitkeep
 data/sample_docs/_*.png

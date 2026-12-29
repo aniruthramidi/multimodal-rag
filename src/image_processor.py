@@ -8,6 +8,8 @@ so image search still works offline without pretending to see the pixels.
 from __future__ import annotations
 
 import base64
+import hashlib
+import json
 import os
 from pathlib import Path
 
@@ -56,12 +58,61 @@ def fallback_caption(image: ExtractedImage) -> str:
     return " ".join(parts)
 
 
-def caption_image(image: ExtractedImage, vision_model: str = "gpt-4o-mini") -> str:
+DEFAULT_CACHE = Path("data/extracted/caption_cache.json")
+
+
+def _cache_key(image: ExtractedImage, vision_model: str) -> str:
+    digest = hashlib.sha256()
+    digest.update(Path(image.path).read_bytes())
+    digest.update(vision_model.encode())
+    digest.update(image.surrounding_text.encode())
+    digest.update(b"openai" if os.environ.get("OPENAI_API_KEY") else b"fallback")
+    return digest.hexdigest()
+
+
+def _load_cache(cache_path: Path) -> dict[str, str]:
+    try:
+        data = json.loads(cache_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def caption_image(
+    image: ExtractedImage,
+    vision_model: str = "gpt-4o-mini",
+    cache_path: str | Path | None = DEFAULT_CACHE,
+) -> str:
+    """Caption an image, reusing a cached caption for identical inputs.
+
+    The cache key covers the image bytes, vision model, surrounding text and
+    whether a real vision model or the offline fallback produced the caption,
+    so stale fallback captions are never served after a key is configured.
+    """
+    key = None
+    cache: dict[str, str] = {}
+    if cache_path is not None:
+        try:
+            key = _cache_key(image, vision_model)
+            cache = _load_cache(Path(cache_path))
+            if key in cache:
+                return cache[key]
+        except OSError:
+            key = None
+    caption = ""
     if os.environ.get("OPENAI_API_KEY"):
         try:
             caption = _openai_caption(image, vision_model)
-            if caption:
-                return caption
         except Exception:
-            pass  # fall through to the offline caption
-    return fallback_caption(image)
+            caption = ""  # fall through to the offline caption
+    if not caption:
+        caption = fallback_caption(image)
+    if cache_path is not None and key is not None:
+        cache[key] = caption
+        try:
+            path = Path(cache_path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(cache, indent=2), encoding="utf-8")
+        except OSError:
+            pass
+    return caption
