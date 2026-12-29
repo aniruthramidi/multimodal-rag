@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/extracted/images/*
+data/extracted/tables/*
+!data/extracted/images/.gitkeep
+!data/extracted/tables/.gitkeep
+data/sample_docs/_*.png
+.pytest_cache/

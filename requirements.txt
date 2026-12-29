@@ -1,0 +1,9 @@
+pdfplumber>=0.11
+pypdfium2>=4.0
+numpy>=1.26
+faiss-cpu>=1.8
+openai>=1.0
+# Optional, for real MiniLM embeddings instead of the TF-IDF fallback:
+# sentence-transformers>=2.7
+# Dev / sample generation:
+# reportlab, matplotlib, pytest
