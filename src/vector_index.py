@@ -6,11 +6,13 @@ the same interface.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import json
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
 
 import numpy as np
 
-from .embeddings import get_embedder
+from .embeddings import TfidfEmbedder, get_embedder
 
 
 @dataclass
@@ -75,3 +77,58 @@ class VectorIndex:
             for i, s in pairs
             if i >= 0
         ]
+
+    def save(self, directory: str | Path) -> Path:
+        """Persist items, vectors and TF-IDF state so indexing is reusable."""
+        path = Path(directory)
+        path.mkdir(parents=True, exist_ok=True)
+        vectors = (
+            self._vectors
+            if self._vectors is not None
+            else np.zeros((0, 0), dtype=np.float32)
+        )
+        np.save(path / "vectors.npy", vectors)
+        embedder_state: dict = {"name": self.embedder.name}
+        if isinstance(self.embedder, TfidfEmbedder):
+            embedder_state["vocab"] = self.embedder.vocab
+            embedder_state["idf"] = (
+                self.embedder.idf.tolist() if self.embedder.idf is not None else []
+            )
+        (path / "index.json").write_text(
+            json.dumps(
+                {
+                    "modality": self.modality,
+                    "items": [asdict(item) for item in self.items],
+                    "embedder": embedder_state,
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        return path
+
+    @classmethod
+    def load(cls, directory: str | Path) -> "VectorIndex":
+        path = Path(directory)
+        data = json.loads((path / "index.json").read_text(encoding="utf-8"))
+        state = data.get("embedder", {})
+        if state.get("name") == TfidfEmbedder.name:
+            embedder = TfidfEmbedder()
+            embedder.vocab = {str(k): int(v) for k, v in state["vocab"].items()}
+            embedder.idf = np.asarray(state["idf"], dtype=np.float32)
+        else:
+            embedder = get_embedder()
+        index = cls(data["modality"], embedder=embedder)
+        index.items = [IndexedItem(**item) for item in data["items"]]
+        vectors = np.load(path / "vectors.npy")
+        if len(index.items) and vectors.size:
+            index._vectors = vectors.astype(np.float32)
+            try:
+                import faiss
+
+                index._faiss_index = faiss.IndexFlatIP(index._vectors.shape[1])
+                index._faiss_index.add(index._vectors)
+                index.backend = "faiss"
+            except Exception:
+                index.backend = "numpy-cosine"
+        return index
