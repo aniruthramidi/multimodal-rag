@@ -30,7 +30,7 @@ class SearchHit:
 
 
 class VectorIndex:
-    def __init__(self, modality: str, embedder=None) -> None:
+    def __init__(self, modality: str, embedder: object | None = None) -> None:
         self.modality = modality
         self.embedder = embedder if embedder is not None else get_embedder()
         self.items: list[IndexedItem] = []

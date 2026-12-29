@@ -69,7 +69,7 @@ class MultimodalRAG:
         text = generate_answer(query, hits, model=self.model)
         return Answer(query=query, route=route, hits=hits, text=text)
 
-    def stats(self) -> dict:
+    def stats(self) -> dict[str, dict[str, object]]:
         return {
             modality: {
                 "items": len(index),

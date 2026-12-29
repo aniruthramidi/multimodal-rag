@@ -80,12 +80,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     stats = rag.stats()
+    llm = (
+        "OpenAI " + args.model
+        if os.environ.get("OPENAI_API_KEY")
+        else "extractive fallback"
+    )
     print(
         f"Indexed {args.file}: {len(doc.text_blocks)} text blocks, "
         f"{len(doc.images)} images, {len(doc.tables)} tables "
         f"(embedder: {stats['text']['embedder']}, "
         f"index backend: {stats['text']['backend']}, "
-        f"LLM: {'OpenAI ' + args.model if os.environ.get('OPENAI_API_KEY') else 'extractive fallback'})"
+        f"LLM: {llm})"
     )
 
     def ask(question: str) -> None:
