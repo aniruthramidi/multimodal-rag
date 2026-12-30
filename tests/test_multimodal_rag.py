@@ -12,7 +12,7 @@ os.environ.pop("OPENAI_API_KEY", None)
 
 from src.embeddings import TfidfEmbedder  # noqa: E402
 from src.generator import generate_answer  # noqa: E402
-from src.multimodal_parser import ExtractedTable, chunk_text, parse_pdf  # noqa: E402
+from src.multimodal_parser import ExtractedTable, chunk_text  # noqa: E402
 from src.pipeline import MultimodalRAG  # noqa: E402
 from src.query_router import Route, route_query  # noqa: E402
 from src.table_processor import deterministic_description  # noqa: E402

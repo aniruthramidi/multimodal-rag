@@ -35,7 +35,7 @@ class TfidfEmbedder:
         self.vocab: dict[str, int] = {}
         self.idf: np.ndarray | None = None
 
-    def fit(self, texts: list[str]) -> "TfidfEmbedder":
+    def fit(self, texts: list[str]) -> TfidfEmbedder:
         docs = [tokenize(t) for t in texts]
         df: Counter[str] = Counter()
         for doc in docs:
@@ -75,7 +75,7 @@ class MiniLMEmbedder:
 
         self._model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
 
-    def fit(self, texts: list[str]) -> "MiniLMEmbedder":
+    def fit(self, texts: list[str]) -> MiniLMEmbedder:
         return self
 
     def encode(self, texts: list[str]) -> np.ndarray:

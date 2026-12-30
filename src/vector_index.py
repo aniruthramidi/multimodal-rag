@@ -41,7 +41,7 @@ class VectorIndex:
     def __len__(self) -> int:
         return len(self.items)
 
-    def build(self, items: list[IndexedItem]) -> "VectorIndex":
+    def build(self, items: list[IndexedItem]) -> VectorIndex:
         self.items = list(items)
         if not self.items:
             self.backend = "empty"
@@ -67,7 +67,7 @@ class VectorIndex:
         k = min(top_k, len(self.items))
         if self._faiss_index is not None:
             scores, idxs = self._faiss_index.search(q, k)
-            pairs = zip(idxs[0].tolist(), scores[0].tolist())
+            pairs = zip(idxs[0].tolist(), scores[0].tolist(), strict=True)
         else:
             sims = (self._vectors @ q[0]).tolist()
             order = np.argsort(sims)[::-1][:k].tolist()
@@ -108,7 +108,7 @@ class VectorIndex:
         return path
 
     @classmethod
-    def load(cls, directory: str | Path) -> "VectorIndex":
+    def load(cls, directory: str | Path) -> VectorIndex:
         path = Path(directory)
         data = json.loads((path / "index.json").read_text(encoding="utf-8"))
         state = data.get("embedder", {})
