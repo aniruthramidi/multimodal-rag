@@ -1,6 +1,9 @@
 import sys
 from pathlib import Path
 
+import numpy as np
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.embeddings import TfidfEmbedder
@@ -27,3 +30,36 @@ def test_empty_index_roundtrip(tmp_path):
     loaded = VectorIndex.load(tmp_path / "empty")
     assert len(loaded) == 0
     assert loaded.search("anything") == []
+
+
+def test_search_rejects_non_positive_top_k():
+    index = VectorIndex("text", embedder=TfidfEmbedder()).build(
+        [IndexedItem("revenue growth", "text", 1)]
+    )
+    with pytest.raises(ValueError, match="top_k"):
+        index.search("revenue", top_k=0)
+
+
+def test_empty_rebuild_clears_previous_vectors(tmp_path):
+    index = VectorIndex("text", embedder=TfidfEmbedder()).build(
+        [IndexedItem("revenue growth", "text", 1)]
+    )
+    index.build([])
+    assert len(index) == 0
+    assert index.search("revenue") == []
+    index.save(tmp_path / "idx")
+    assert np.load(tmp_path / "idx" / "vectors.npy").shape == (0, 0)
+    assert len(VectorIndex.load(tmp_path / "idx")) == 0
+
+
+def test_load_rejects_item_vector_count_mismatch(tmp_path):
+    index = VectorIndex("text", embedder=TfidfEmbedder()).build([
+        IndexedItem("revenue growth", "text", 1),
+        IndexedItem("otp login", "text", 2),
+    ])
+    index.save(tmp_path / "idx")
+    # Simulate a truncated / mismatched vectors file.
+    np.save(tmp_path / "idx" / "vectors.npy",
+            np.zeros((1, 4), dtype=np.float32))
+    with pytest.raises(ValueError, match="Corrupt index"):
+        VectorIndex.load(tmp_path / "idx")

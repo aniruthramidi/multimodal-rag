@@ -44,6 +44,10 @@ class VectorIndex:
     def build(self, items: list[IndexedItem]) -> VectorIndex:
         self.items = list(items)
         if not self.items:
+            # Clear any previous build so stale vectors are never searched
+            # or persisted alongside an empty item list.
+            self._vectors = None
+            self._faiss_index = None
             self.backend = "empty"
             return self
         texts = [it.text for it in self.items]
@@ -61,6 +65,8 @@ class VectorIndex:
         return self
 
     def search(self, query: str, top_k: int = 3) -> list[SearchHit]:
+        if top_k <= 0:
+            raise ValueError("top_k must be positive")
         if not self.items or self._vectors is None:
             return []
         q = self.embedder.encode([query]).astype(np.float32)
@@ -121,6 +127,18 @@ class VectorIndex:
         index = cls(data["modality"], embedder=embedder)
         index.items = [IndexedItem(**item) for item in data["items"]]
         vectors = np.load(path / "vectors.npy")
+        if vectors.ndim != 2 or vectors.shape[0] != len(index.items):
+            raise ValueError(
+                f"Corrupt index in {path}: {len(index.items)} items but "
+                f"vectors have shape {vectors.shape}"
+            )
+        if isinstance(embedder, TfidfEmbedder) and embedder.idf is not None:
+            if len(embedder.vocab) != len(embedder.idf):
+                raise ValueError(
+                    f"Corrupt index in {path}: TF-IDF vocab has "
+                    f"{len(embedder.vocab)} terms but idf has "
+                    f"{len(embedder.idf)} weights"
+                )
         if len(index.items) and vectors.size:
             index._vectors = vectors.astype(np.float32)
             try:
