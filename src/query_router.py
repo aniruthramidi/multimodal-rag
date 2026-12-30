@@ -42,9 +42,30 @@ _ALL_HINTS = [
 ]
 
 
+# Hints whose plural is either already listed, meaningless, or ambiguous:
+# "figures" means numbers (a TABLE hint), so "figure" must not gain an "s"
+# and turn "sales figures" into an image query.
+_NO_PLURAL = {
+    "figure", "axis", "shown in", "look like", "how much", "how many",
+    "all the", "everything", "overall",
+}
+
+
+def _variants(hint: str) -> list[str]:
+    """Singular hint plus its regular plural ("diagram" -> "diagrams",
+    "summary" -> "summaries"), so plural questions route like singular ones."""
+    if hint in _NO_PLURAL or hint.endswith("s"):
+        return [hint]
+    if hint.endswith("y"):
+        return [hint, hint[:-1] + "ies"]
+    return [hint, hint + "s"]
+
+
 def _contains(query: str, hints: list[str]) -> bool:
     return any(
-        re.search(rf"\b{re.escape(hint)}\b", query) for hint in hints
+        re.search(rf"\b{re.escape(variant)}\b", query)
+        for hint in hints
+        for variant in _variants(hint)
     )
 
 

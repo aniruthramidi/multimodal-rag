@@ -18,3 +18,17 @@ from src.query_router import Route, route_query
 ])
 def test_router_extra_hints(query, expected):
     assert route_query(query) is expected
+
+
+@pytest.mark.parametrize("query,expected", [
+    ("What do the diagrams show?", Route.IMAGE),
+    ("Describe the charts and graphs", Route.IMAGE),
+    ("Which tables list quarterly revenues?", Route.TABLE),
+    ("What were the growth percentages by quarter?", Route.TABLE),
+    ("Give summaries of the report", Route.ALL),
+    ("Compare the charts with the revenue tables", Route.ALL),
+    # "figures" means numbers here, not pictures: stays TABLE.
+    ("What are the sales figures?", Route.TABLE),
+])
+def test_router_plural_hints(query, expected):
+    assert route_query(query) is expected
