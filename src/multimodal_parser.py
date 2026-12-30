@@ -55,8 +55,46 @@ def export_table_csv(rows: list[list[str]], csv_path: str | Path) -> Path:
     return path
 
 
+def _split_long_paragraph(
+    para: str, max_chars: int, overlap: int
+) -> list[str]:
+    """Split one over-long paragraph, breaking on word boundaries.
+
+    Consecutive chunks share roughly ``overlap`` characters so a sentence
+    straddling a boundary is still retrievable whole from one chunk. A
+    single word longer than ``max_chars`` (a URL, a hash) is hard-split.
+    """
+    chunks: list[str] = []
+    start = 0
+    while start < len(para):
+        end = min(start + max_chars, len(para))
+        if end < len(para):
+            cut = max(para.rfind(ch, start, end) for ch in " \n\t")
+            if cut > start:
+                end = cut
+        chunk = para[start:end].strip()
+        if chunk:
+            chunks.append(chunk)
+        if end >= len(para):
+            break
+        # Step back by the overlap, then to the start of that word so the
+        # next chunk does not begin mid-word.
+        nxt = max(start + 1, end - overlap)
+        boundary = max(para.rfind(ch, start, nxt) for ch in " \n\t")
+        if boundary >= start:
+            nxt = boundary + 1
+        start = nxt if nxt > start else end
+        while start < len(para) and para[start].isspace():
+            start += 1
+    return chunks
+
+
 def chunk_text(text: str, max_chars: int = 900, overlap: int = 120) -> list[str]:
     """Split page text into overlapping chunks on paragraph boundaries."""
+    if max_chars <= 0:
+        raise ValueError("max_chars must be positive")
+    if not 0 <= overlap < max_chars:
+        raise ValueError("overlap must be >= 0 and smaller than max_chars")
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
     if not paragraphs:
         paragraphs = [text.strip()] if text.strip() else []
@@ -69,9 +107,7 @@ def chunk_text(text: str, max_chars: int = 900, overlap: int = 120) -> list[str]
             if current:
                 chunks.append(current)
             if len(para) > max_chars:
-                step = max_chars - overlap
-                for start in range(0, len(para), step):
-                    chunks.append(para[start : start + max_chars])
+                chunks.extend(_split_long_paragraph(para, max_chars, overlap))
                 current = ""
             else:
                 current = para
