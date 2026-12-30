@@ -15,14 +15,36 @@ _LABEL = {"text": "Text", "image": "Image", "table": "Table"}
 
 
 def citation(hit: SearchHit) -> str:
-    return f"[{_LABEL[hit.item.modality]} p.{hit.item.page}]"
+    label = _LABEL.get(hit.item.modality, hit.item.modality.title() or "Source")
+    return f"[{label} p.{hit.item.page}]"
+
+
+def _dedupe(hits: list[SearchHit]) -> list[SearchHit]:
+    """Drop blank hits and repeats of the same evidence.
+
+    Overlapping text chunks and multi-modality merging can surface the
+    same passage twice; quoting it twice wastes context and makes the
+    extractive answer look padded. First (best-scored) copy wins.
+    """
+    seen: set[tuple[str, int, str]] = set()
+    kept: list[SearchHit] = []
+    for hit in hits:
+        normalised = " ".join(hit.item.text.split()).lower()
+        if not normalised:
+            continue
+        key = (hit.item.modality, hit.item.page, normalised)
+        if key not in seen:
+            seen.add(key)
+            kept.append(hit)
+    return kept
 
 
 def format_context(hits: list[SearchHit]) -> str:
-    return "\n\n".join(f"{citation(h)} {h.item.text}" for h in hits)
+    return "\n\n".join(f"{citation(h)} {h.item.text}" for h in _dedupe(hits))
 
 
 def _extractive_answer(query: str, hits: list[SearchHit]) -> str:
+    hits = _dedupe(hits)
     if not hits:
         return "No relevant content was found in the document for that question."
     lines = ["Based on the document (extractive answer, no LLM key set):", ""]
