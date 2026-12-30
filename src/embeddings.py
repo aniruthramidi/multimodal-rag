@@ -13,7 +13,9 @@ from collections import Counter
 
 import numpy as np
 
-_TOKEN = re.compile(r"[a-z0-9]+")
+# Keep decimal / thousands-separated numbers as one token ("4.8",
+# "150,000") so a numeric query matches the exact figure, not its digits.
+_TOKEN = re.compile(r"[a-z0-9]+(?:[.,][0-9]+)*")
 STOPWORDS = {
     "the", "a", "an", "of", "in", "on", "to", "for", "and", "or", "is",
     "are", "was", "were", "what", "which", "does", "do", "show", "shows",
@@ -23,7 +25,11 @@ STOPWORDS = {
 
 
 def tokenize(text: str) -> list[str]:
-    return [t for t in _TOKEN.findall(text.lower()) if t not in STOPWORDS]
+    return [
+        t.replace(",", "")
+        for t in _TOKEN.findall(text.lower())
+        if t not in STOPWORDS
+    ]
 
 
 class TfidfEmbedder:
