@@ -161,9 +161,13 @@ findings" routes to ALL and cites text, image and table sources.
 ## Tests
 
 ```bash
-pip install pytest
-python -m pytest tests/ -q   # 18 tests: router, parser, table prose,
-                             # index search, citations, end-to-end Q&A
+pip install pytest ruff
+python -m pytest -q   # 71 offline tests: router (incl. plurals), chunking,
+                      # TF-IDF numeric tokens, parser errors, table prose
+                      # and CSV export, index search/persistence, caption
+                      # cache, config, CLI validation, generator dedupe
+                      # and citations, end-to-end Q&A on the sample PDF
+ruff check .          # same lint step CI runs on Python 3.10 and 3.12
 ```
 
 ## Cost Considerations
@@ -249,8 +253,7 @@ New concepts introduced in this project:
 │   ├── multi_retriever.py      ← Fetch + merge results from indexes
 │   ├── generator.py            ← Build prompt + call LLM (+ extractive)
 │   └── pipeline.py             ← parse → index → route → retrieve → answer
-├── tests/
-│   └── test_multimodal_rag.py
+├── tests/                     ← 71 offline tests (see Tests above)
 └── main.py                     ← CLI entry point
 ```
 
