@@ -21,6 +21,15 @@ class MultiRetriever:
     def retrieve(
         self, query: str, top_k: int = 3, route: Route | None = None
     ) -> tuple[Route, list[SearchHit]]:
+        if not query.strip():
+            # A blank query embeds to a zero vector; without this guard the
+            # merge below would still surface an arbitrary zero-score hit
+            # as if it were evidence for the (empty) question.
+            raise ValueError("query must not be blank")
+        if top_k <= 0:
+            # Validate here too: with all indexes empty, search() is never
+            # called, so its own top_k check would not fire.
+            raise ValueError("top_k must be positive")
         route = route or route_query(query)
         hits: list[SearchHit] = []
         for modality in route.modalities:
