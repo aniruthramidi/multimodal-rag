@@ -15,6 +15,9 @@ def load_env_file(
     """Load KEY=VALUE lines into ``environ`` without overriding real env vars.
 
     Quoted values are unquoted; comments and blank lines are ignored.
+    A UTF-8 BOM (common when .env is saved by a Windows editor) and a
+    shell-style ``export `` prefix are tolerated, so the first key is not
+    silently corrupted into e.g. ``"\\ufeffOPENAI_API_KEY"``.
     A placeholder OPENAI_API_KEY copied from .env.example is treated as unset
     so the offline fallbacks engage instead of failing API calls.
     """
@@ -23,8 +26,10 @@ def load_env_file(
     env_path = Path(path)
     if not env_path.exists():
         return loaded
-    for raw in env_path.read_text(encoding="utf-8").splitlines():
+    for raw in env_path.read_text(encoding="utf-8-sig").splitlines():
         line = raw.strip()
+        if line.startswith(("export ", "export\t")):
+            line = line[len("export"):].lstrip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
