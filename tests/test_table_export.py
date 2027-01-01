@@ -31,3 +31,19 @@ def test_ragged_table_description_keeps_extra_cells():
     desc = deterministic_description(table)
     assert "Column 2: 4.8" in desc
     assert "Column 3: extra" in desc
+
+
+def test_empty_table_description_does_not_crash():
+    for rows in ([], [[]], [["", " "], ["  ", ""]]):
+        desc = deterministic_description(ExtractedTable(rows=rows, page=2))
+        assert desc == "Table on page 2 with no readable cells."
+
+
+def test_table_description_strips_padded_and_blank_cells():
+    table = ExtractedTable(
+        rows=[[" Quarter ", "Revenue"], [" Q4 ", " 4.8 "], [" ", " "]], page=1)
+    desc = deterministic_description(table)
+    assert "columns: Quarter, Revenue." in desc
+    assert "Quarter: Q4; Revenue: 4.8." in desc
+    # The all-blank row contributes no "Quarter: ; Revenue:" noise line.
+    assert desc.count("Quarter:") == 1

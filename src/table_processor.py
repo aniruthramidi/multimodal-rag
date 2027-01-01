@@ -13,8 +13,14 @@ from .multimodal_parser import ExtractedTable
 
 
 def deterministic_description(table: ExtractedTable) -> str:
-    rows = table.rows
-    header = [cell.strip() or f"Column {i + 1}" for i, cell in enumerate(rows[0])]
+    # Normalise whitespace up front: whitespace-only cells are empty, and
+    # padded values should not leak padding into the indexed prose.
+    rows = [[cell.strip() for cell in row] for row in table.rows]
+    if not any(any(row) for row in rows):
+        # An empty / all-blank extraction must not crash indexing
+        # (rows[0] on []) or produce a header with no columns.
+        return f"Table on page {table.page} with no readable cells."
+    header = [cell or f"Column {i + 1}" for i, cell in enumerate(rows[0])]
     lines = [
         f"Table on page {table.page} with columns: {', '.join(header)}."
     ]
