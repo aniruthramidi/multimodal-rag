@@ -162,10 +162,11 @@ findings" routes to ALL and cites text, image and table sources.
 
 ```bash
 pip install pytest ruff
-python -m pytest -q   # 71 offline tests: router (incl. plurals), chunking,
+python -m pytest -q   # 82 offline tests: router (incl. plurals), chunking,
                       # TF-IDF numeric tokens, parser errors, table prose
                       # and CSV export, index search/persistence, caption
-                      # cache, config, CLI validation, generator dedupe
+                      # cache, config (.env BOM/export), CLI + retriever
+                      # validation, generator dedupe
                       # and citations, end-to-end Q&A on the sample PDF
 ruff check .          # same lint step CI runs on Python 3.10 and 3.12
 ```
@@ -253,7 +254,7 @@ New concepts introduced in this project:
 │   ├── multi_retriever.py      ← Fetch + merge results from indexes
 │   ├── generator.py            ← Build prompt + call LLM (+ extractive)
 │   └── pipeline.py             ← parse → index → route → retrieve → answer
-├── tests/                     ← 71 offline tests (see Tests above)
+├── tests/                     ← 82 offline tests (see Tests above)
 └── main.py                     ← CLI entry point
 ```
 

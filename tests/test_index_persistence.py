@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -61,5 +62,30 @@ def test_load_rejects_item_vector_count_mismatch(tmp_path):
     # Simulate a truncated / mismatched vectors file.
     np.save(tmp_path / "idx" / "vectors.npy",
             np.zeros((1, 4), dtype=np.float32))
+    with pytest.raises(ValueError, match="Corrupt index"):
+        VectorIndex.load(tmp_path / "idx")
+
+
+def test_load_rejects_vector_dimension_mismatch(tmp_path):
+    index = VectorIndex("text", embedder=TfidfEmbedder()).build(
+        [IndexedItem("revenue growth", "text", 1)]
+    )
+    index.save(tmp_path / "idx")
+    # Same row count, wrong embedding dimension vs the saved TF-IDF vocab.
+    np.save(tmp_path / "idx" / "vectors.npy",
+            np.zeros((1, 5), dtype=np.float32))
+    with pytest.raises(ValueError, match="Corrupt index"):
+        VectorIndex.load(tmp_path / "idx")
+
+
+def test_load_rejects_non_contiguous_vocab_indices(tmp_path):
+    index = VectorIndex("text", embedder=TfidfEmbedder()).build(
+        [IndexedItem("revenue growth", "text", 1)]
+    )
+    index.save(tmp_path / "idx")
+    meta_path = tmp_path / "idx" / "index.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta["embedder"]["vocab"] = {"revenue": 0, "growth": 7}
+    meta_path.write_text(json.dumps(meta), encoding="utf-8")
     with pytest.raises(ValueError, match="Corrupt index"):
         VectorIndex.load(tmp_path / "idx")

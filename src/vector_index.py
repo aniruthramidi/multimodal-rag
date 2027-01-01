@@ -139,6 +139,21 @@ class VectorIndex:
                     f"{len(embedder.vocab)} terms but idf has "
                     f"{len(embedder.idf)} weights"
                 )
+            if sorted(embedder.vocab.values()) != list(range(len(embedder.vocab))):
+                # Duplicate / out-of-range column indices would otherwise
+                # surface later as an IndexError inside encode().
+                raise ValueError(
+                    f"Corrupt index in {path}: TF-IDF vocab indices are "
+                    f"not a permutation of 0..{len(embedder.vocab) - 1}"
+                )
+            if len(index.items) and vectors.shape[1] != len(embedder.vocab):
+                # Query vectors are vocab-sized; a mismatched saved matrix
+                # would crash inside FAISS/numpy at search time instead.
+                raise ValueError(
+                    f"Corrupt index in {path}: vectors have dimension "
+                    f"{vectors.shape[1]} but TF-IDF vocab has "
+                    f"{len(embedder.vocab)} terms"
+                )
         if len(index.items) and vectors.size:
             index._vectors = vectors.astype(np.float32)
             try:
