@@ -8,14 +8,11 @@ index it serves; queries are transformed with the same vocabulary.
 from __future__ import annotations
 
 import math
-import re
+import unicodedata
 from collections import Counter
 
 import numpy as np
 
-# Keep decimal / thousands-separated numbers as one token ("4.8",
-# "150,000") so a numeric query matches the exact figure, not its digits.
-_TOKEN = re.compile(r"[a-z0-9]+(?:[.,][0-9]+)*")
 STOPWORDS = {
     "the", "a", "an", "of", "in", "on", "to", "for", "and", "or", "is",
     "are", "was", "were", "what", "which", "does", "do", "show", "shows",
@@ -25,10 +22,41 @@ STOPWORDS = {
 
 
 def tokenize(text: str) -> list[str]:
+    """Split text into lowercase word/number tokens.
+
+    Unicode-aware: letters, numbers and combining marks (categories
+    L*/N*/M*) form tokens, so accented and non-Latin words survive
+    whole ("café", "दिल्ली") instead of being mangled or dropped by an
+    ASCII-only pattern, which left such documents with zero vectors.
+    NFKC + casefold first, so full-width/ligature/decomposed spellings
+    in a query match the composed form in the document. Decimal and
+    thousands-separated numbers stay one token ("4.8", "150,000") so a
+    numeric query matches the exact figure, not its digits.
+    """
+    normalised = unicodedata.normalize(
+        "NFC", unicodedata.normalize("NFKC", text.casefold())
+    )
+    tokens: list[str] = []
+    current: list[str] = []
+    for i, ch in enumerate(normalised):
+        category = unicodedata.category(ch)
+        if category[0] in "LNM" or (ch in "\u200c\u200d" and current):
+            current.append(ch)
+        elif (
+            ch in ".,"
+            and current
+            and current[-1].isdigit()
+            and i + 1 < len(normalised)
+            and normalised[i + 1].isdigit()
+        ):
+            current.append(ch)
+        elif current:
+            tokens.append("".join(current))
+            current = []
+    if current:
+        tokens.append("".join(current))
     return [
-        t.replace(",", "")
-        for t in _TOKEN.findall(text.lower())
-        if t not in STOPWORDS
+        t.replace(",", "") for t in tokens if t not in STOPWORDS
     ]
 
 
