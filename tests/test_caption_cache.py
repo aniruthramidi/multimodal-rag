@@ -34,3 +34,25 @@ def test_corrupt_cache_is_ignored(tmp_path):
     cache.write_text("not json")
     image = ExtractedImage(str(img), page=2, width=50, height=50)
     assert "page 2" in caption_image(image, cache_path=cache)
+
+
+def test_fallback_caption_not_shared_across_pages(tmp_path):
+    # Identical image bytes reused on another page: the fallback caption
+    # names page/size, so the cache must not serve page 1's caption for
+    # the page 7 copy.
+    img = tmp_path / "fig.png"
+    img.write_bytes(b"same-bytes-on-two-pages")
+    cache = tmp_path / "cache.json"
+    first = caption_image(
+        ExtractedImage(str(img), page=1, width=100, height=80,
+                       surrounding_text="Figure"),
+        cache_path=cache,
+    )
+    second = caption_image(
+        ExtractedImage(str(img), page=7, width=200, height=90,
+                       surrounding_text="Figure"),
+        cache_path=cache,
+    )
+    assert "page 1" in first and "100x80" in first
+    assert "page 7" in second and "200x90" in second
+    assert len(json.loads(cache.read_text())) == 2

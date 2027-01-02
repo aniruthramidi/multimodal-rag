@@ -66,7 +66,16 @@ def _cache_key(image: ExtractedImage, vision_model: str) -> str:
     digest.update(Path(image.path).read_bytes())
     digest.update(vision_model.encode())
     digest.update(image.surrounding_text.encode())
-    digest.update(b"openai" if os.environ.get("OPENAI_API_KEY") else b"fallback")
+    if os.environ.get("OPENAI_API_KEY"):
+        digest.update(b"openai")
+    else:
+        # The fallback caption names the page and size, so identical
+        # image bytes reused on another page (a repeated logo/figure)
+        # must not be served the first page's caption. A vision-model
+        # caption depends only on the pixels, so it stays shareable.
+        digest.update(
+            f"fallback:{image.page}:{image.width}:{image.height}".encode()
+        )
     return digest.hexdigest()
 
 
@@ -86,8 +95,9 @@ def caption_image(
     """Caption an image, reusing a cached caption for identical inputs.
 
     The cache key covers the image bytes, vision model, surrounding text and
-    whether a real vision model or the offline fallback produced the caption,
-    so stale fallback captions are never served after a key is configured.
+    whether a real vision model or the offline fallback produced the caption
+    (plus page/size for fallback captions, which name them), so stale
+    fallback captions are never served after a key is configured.
     """
     key = None
     cache: dict[str, str] = {}
