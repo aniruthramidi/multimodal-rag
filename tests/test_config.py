@@ -50,3 +50,33 @@ def test_load_env_file_tolerates_bom_and_export_prefix(tmp_path):
     loaded = load_env_file(env_file, env)
     assert env == {"FOO": "bar", "BAZ": "qux", "export": "plain-var"}
     assert loaded == env
+
+
+def test_load_env_file_strips_inline_comments(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "PLAIN=value # inline comment\n"
+        'QUOTED="value # not a comment" # trailing comment\n'
+        "SINGLE='single' # trailing comment\n"
+        "GLUED=value#not-a-comment\n"
+        "NAME=O'Brien\n"
+    )
+    env = {}
+    load_env_file(env_file, env)
+    assert env == {
+        "PLAIN": "value",
+        "QUOTED": "value # not a comment",
+        "SINGLE": "single",
+        "GLUED": "value#not-a-comment",
+        "NAME": "O'Brien",
+    }
+
+
+def test_placeholder_key_with_inline_comment_is_unset(tmp_path):
+    # Previously the comment became part of the value, so the placeholder
+    # check missed it and API calls failed instead of using fallbacks.
+    env_file = tmp_path / ".env"
+    env_file.write_text("OPENAI_API_KEY=your-key-here # replace me\n")
+    env = {}
+    load_env_file(env_file, env)
+    assert "OPENAI_API_KEY" not in env
